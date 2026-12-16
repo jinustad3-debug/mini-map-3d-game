@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://bjbqide4a4myu"]
+
+[ext_resource type="PackedScene" uid="uid://djmw71n43j7w0" path="res://body/evil_nun_2_____playr (1).glb" id="1_4flbx"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_3owqy"]
+height = 2.0800781
+
+[node name="Player" type="CharacterBody3D" unique_id=531489500]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=883569283]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.0762887, 0.79052395, 0.11178517)
+shape = SubResource("CapsuleShape3D_3owqy")
+
+[node name="Sketchfab_Scene" parent="." unique_id=2079518879 instance=ExtResource("1_4flbx")]
+transform = Transform3D(81.83, 0, 0, 0, 81.83, 0, 0, 0, 81.83, 0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1948273645]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 0.9659258, 0.25881904, 0, -0.25881904, 0.9659258, 0, 2.2, 3.5)
+current = true

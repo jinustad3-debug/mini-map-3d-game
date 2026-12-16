@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://temp/temp_car_helper.gd" id="1_helper"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+albedo_color = Color(0.18, 0.42, 0.78, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cabin"]
+albedo_color = Color(0.14, 0.18, 0.24, 1)
+roughness = 0.25
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wheel"]
+albedo_color = Color(0.1, 0.1, 0.11, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+material = SubResource("StandardMaterial3D_body")
+size = Vector3(1.8, 0.58, 4.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cabin"]
+material = SubResource("StandardMaterial3D_cabin")
+size = Vector3(1.55, 0.58, 2.1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wheel"]
+material = SubResource("StandardMaterial3D_wheel")
+top_radius = 0.32
+bottom_radius = 0.32
+height = 0.24
+
+[node name="TempCar" type="Node3D"]
+script = ExtResource("1_helper")
+
+[node name="PlaceholderVisuals" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="PlaceholderVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.53, 0)
+mesh = SubResource("BoxMesh_body")
+
+[node name="Cabin" type="MeshInstance3D" parent="PlaceholderVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.11, 0.25)
+mesh = SubResource("BoxMesh_cabin")
+
+[node name="WheelFL" type="MeshInstance3D" parent="PlaceholderVisuals"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.82, 0.32, -1.35)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelFR" type="MeshInstance3D" parent="PlaceholderVisuals"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0.82, 0.32, -1.35)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelRL" type="MeshInstance3D" parent="PlaceholderVisuals"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.82, 0.32, 1.35)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelRR" type="MeshInstance3D" parent="PlaceholderVisuals"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0.82, 0.32, 1.35)
+mesh = SubResource("CylinderMesh_wheel")
