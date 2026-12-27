@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://bjbqide4a4myu"]
 
-[ext_resource type="PackedScene" uid="uid://djmw71n43j7w0" path="res://body/evil_nun_2_____playr (1).glb" id="1_4flbx"]
+[ext_resource type="PackedScene" uid="uid://bjpkphsthajvt" path="res://1234/henry_-_mercenary_soldier_tomb_survivors.glb" id="1_4flbx"]
+[ext_resource type="Script" path="res://scripts/scar_l_weapon.gd" id="2_scar"]
+[ext_resource type="PackedScene" uid="uid://c6bcrsake1lhg" path="res://1234/gun.glb" id="3_gun"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_3owqy"]
 height = 2.0800781
@@ -12,9 +14,50 @@ transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.07
 shape = SubResource("CapsuleShape3D_3owqy")
 
 [node name="Sketchfab_Scene" parent="." unique_id=2079518879 instance=ExtResource("1_4flbx")]
-transform = Transform3D(81.83, 0, 0, 0, 81.83, 0, 0, 0, 81.83, 0, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1948273645]
+[node name="CameraPivot" type="Node3D" parent="." unique_id=1948273643]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, 0.17364818, 0, -0.17364818, 0.9848077, 0, 1.55, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot" unique_id=1948273644]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0)
+collision_mask = 1
+spring_length = 3.9
+margin = 0.25
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D" unique_id=1948273645]
 unique_name_in_owner = true
-transform = Transform3D(1, 0, 0, 0, 0.9659258, 0.25881904, 0, -0.25881904, 0.9659258, 0, 2.2, 3.5)
 current = true
+
+[node name="WeaponGrip" type="Node3D" parent="." unique_id=1948273701]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 1.15, -0.255)
+visible = false
+script = ExtResource("2_scar")
+
+[node name="WeaponRecoilPivot" type="Node3D" parent="WeaponGrip" unique_id=1948273702]
+
+[node name="GunModel" parent="WeaponGrip/WeaponRecoilPivot" unique_id=1948273703 instance=ExtResource("3_gun")]
+transform = Transform3D(-0.01131, 0, 0, 0, 0, 0.01131, 0, 0.01131, 0, 0.021489, 0, 0)
+
+[node name="PistolGripPoint" type="Marker3D" parent="WeaponGrip/WeaponRecoilPivot" unique_id=1948273709]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.08845, 0.19865)
+
+[node name="ForeGripPoint" type="Marker3D" parent="WeaponGrip/WeaponRecoilPivot" unique_id=1948273710]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0261, -0.1276)
+
+[node name="MuzzlePoint" type="Marker3D" parent="WeaponGrip/WeaponRecoilPivot" unique_id=1948273704]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02233, -0.51678)
+
+[node name="MuzzleLight" type="OmniLight3D" parent="WeaponGrip/WeaponRecoilPivot/MuzzlePoint" unique_id=1948273705]
+visible = false
+light_color = Color(1, 0.66, 0.24, 1)
+light_energy = 6.0
+omni_range = 6.0
+
+[node name="MuzzleFlashParticles" type="CPUParticles3D" parent="WeaponGrip/WeaponRecoilPivot/MuzzlePoint" unique_id=1948273706]
+emitting = false
+one_shot = true
+
+[node name="GunshotAudio" type="AudioStreamPlayer3D" parent="WeaponGrip/WeaponRecoilPivot/MuzzlePoint" unique_id=1948273707]
+
+[node name="UtilityAudio" type="AudioStreamPlayer3D" parent="WeaponGrip/WeaponRecoilPivot" unique_id=1948273708]

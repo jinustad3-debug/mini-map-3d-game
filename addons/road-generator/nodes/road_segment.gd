@@ -1023,7 +1023,7 @@ func _build_geo():
 		st.generate_normals()
 		st.commit(road_mesh.mesh)
 		# Enable shadows. If it has underside then its probably in air and casting some
-		road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	container._create_collisions(road_mesh)
 	if container.debug:

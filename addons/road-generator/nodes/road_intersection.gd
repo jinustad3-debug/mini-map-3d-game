@@ -333,6 +333,7 @@ func _add_road_mesh() -> void:
 	add_child(_mesh)
 	_mesh.name = "intersection_mesh"
 	_mesh.layers = container.render_layers
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if container.debug_scene_visible and is_instance_valid(_mesh):
 		_mesh.owner = container.get_owner()
 

@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://c7tv80nps1f81"
+path="res://.godot/imported/gear_shift_khachak.wav-eac15d9f233ac0cdc91000a7f7a6bccc.sample"
+
+[deps]
+
+source_file="res://Ca SOUND/gear_shift_khachak.wav"
+dest_files=["res://.godot/imported/gear_shift_khachak.wav-eac15d9f233ac0cdc91000a7f7a6bccc.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

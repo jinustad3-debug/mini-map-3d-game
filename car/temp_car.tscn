@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://car/car_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://car/temp_car_controller.gd" id="1_ctrl"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_car"]
 radius = 0.72

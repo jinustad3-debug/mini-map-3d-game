@@ -1,334 +1,346 @@
-extends CharacterBody3D
+extends VehicleBody3D
 
-@export_group("Engine & Braking")
-@export var max_speed: float = 42.0
-@export var reverse_max_speed: float = 14.0
-@export var acceleration: float = 30.0
-@export var low_speed_pickup: float = 1.65
-@export var brake_deceleration: float = 38.0
-@export var coast_deceleration: float = 7.0
-@export var gravity: float = 24.0
-@export var spawn_clearance: float = 0.05
+const VehicleAudioGearboxScript: GDScript = preload("res://car/vehicle_audio_gearbox.gd")
 
-@export_group("Steering & Grip")
-@export var steer_speed: float = 2.9
-@export var steer_response: float = 7.5
-@export var steer_return_speed: float = 10.0
-@export var high_speed_steer_scale: float = 0.62
-@export var lateral_grip: float = 13.0
+@export var max_steer := 0.42
+@export var steer_speed := 6.5
+@export var steer_return_speed := 9.0
+@export var engine_power := 12500.0
+@export var max_speed_kmh: float = 130.0
+@export var boost_max_speed_kmh: float = 148.0
+@export var max_reverse_kmh: float = 38.0
+@export var boost_multiplier: float = 1.25
+@export var brake_power := 85.0
+@export var handbrake_power := 45.0
+@export var wheel_radius := 0.428
 
-@export_group("Drifting & Handbrake")
-@export var drift_entry_speed: float = 5.0
-@export var drift_hold_min_speed: float = 1.5
-@export var drift_rear_grip: float = 1.35
-@export var grip_recovery_rate: float = 8.0
-@export var drift_yaw_boost: float = 2.15
-@export var donut_spin_yaw: float = 3.4
-@export var drift_yaw_damping: float = 7.5
-@export var drift_speed_retain: float = 0.985
+@export_group("Grip & Drift")
+@export var front_friction_slip := 3.2
+@export var rear_friction_slip := 3.0
+@export var drift_front_slip := 3.2
+@export var drift_rear_slip := 1.7
+@export var wheel_roll := 0.0
+@export var custom_com_y := -0.80
+@export var body_linear_damp := 0.08
+@export var body_angular_damp := 1.6
 
-@export_group("Suspension (Spring-Damper)")
-@export var spring_stiffness: float = 55.0
-@export var spring_damping: float = 11.0
-@export var max_suspension_travel: float = 0.12
-@export var pitch_sensitivity: float = 0.0032
-@export var roll_sensitivity: float = 0.0045
-@export var max_pitch_rad: float = 0.075
-@export var max_roll_rad: float = 0.105
-@export var wheel_radius: float = 0.34
+@export_group("Chase Camera & Mouse Orbit")
+@export var mouse_sensitivity := 0.003
+@export var camera_pitch_min := -0.35
+@export var camera_pitch_max := 0.75
+@export var camera_distance := 6.8
+@export var camera_target_height := 1.25
+@export var camera_follow_speed := 14.0
+@export var camera_auto_return := true
+@export var camera_auto_return_delay := 1.5
+@export var camera_auto_return_speed := 2.5
+
+@export_group("Terrain Floor Snap")
+@export var terrain_sink_threshold := -0.25
+@export var terrain_recover_offset := 0.02
+@export var terrain_ray_mask := 1
 
 @export_group("Interaction")
-@export var enter_distance: float = 5.5
-@export var allow_arrow_keys_anytime: bool = true
+@export var enter_distance := 6.0
+@export var drive_on_start := false
 
-@onready var body_pivot: Node3D = get_node_or_null("BodyPivot") as Node3D
-@onready var wheel_fl: Node3D = get_node_or_null("WheelFL") as Node3D
-@onready var wheel_fr: Node3D = get_node_or_null("WheelFR") as Node3D
-@onready var wheel_rl: Node3D = get_node_or_null("WheelRL") as Node3D
-@onready var wheel_rr: Node3D = get_node_or_null("WheelRR") as Node3D
-@onready var car_camera: Camera3D = get_node_or_null("CarCamera") as Camera3D
+@onready var car_model: Node3D = get_node_or_null("CarModel") as Node3D
+@onready var wheel_fl: VehicleWheel3D = get_node_or_null("FL") as VehicleWheel3D
+@onready var wheel_fr: VehicleWheel3D = get_node_or_null("FR") as VehicleWheel3D
+@onready var wheel_rl: VehicleWheel3D = get_node_or_null("RL") as VehicleWheel3D
+@onready var wheel_rr: VehicleWheel3D = get_node_or_null("RR") as VehicleWheel3D
+@onready var camera_pivot: Node3D = get_node_or_null("CameraPivot") as Node3D
+@onready var chase_camera: Camera3D = get_node_or_null("CameraPivot/ChaseCamera") as Camera3D
 
-var _steer_smoothed: float = 0.0
-var _yaw_rate: float = 0.0
-var _current_lateral_grip: float = 13.0
-var _is_drifting: bool = false
-var _is_occupied: bool = false
+var _is_occupied := false
 var _player: CharacterBody3D = null
 var _player_camera: Camera3D = null
 var _terrain: Node = null
-
-# Spring-damper suspension state
-var _body_base_y: float = 0.0
-var _heave: float = 0.0
-var _heave_vel: float = 0.0
-var _pitch: float = 0.0
-var _pitch_vel: float = 0.0
-var _roll: float = 0.0
-var _roll_vel: float = 0.0
-var _prev_vel_xz: Vector2 = Vector2.ZERO
-var _prev_vel_y: float = 0.0
+var _cam_yaw := 0.0
+var _cam_pitch := 0.22
+var _idle_mouse_timer := 0.0
+var _wheel_spin_angle := 0.0
+var _vis_fl: Node3D = null
+var _vis_fr: Node3D = null
+var _vis_rl: Node3D = null
+var _vis_rr: Node3D = null
+var _vis_base_basis := {}
+var _gearbox: Node = null
 
 
 func _ready() -> void:
-	floor_stop_on_slope = true
-	floor_max_angle = deg_to_rad(50.0)
-	floor_snap_length = 0.6
-	safe_margin = 0.08
-
-	if body_pivot != null:
-		_body_base_y = body_pivot.position.y
-
+	can_sleep = false
+	sleeping = false
+	collision_layer = 2
+	collision_mask = terrain_ray_mask
+	linear_damp = body_linear_damp
+	angular_damp = body_angular_damp
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0.0, custom_com_y, 0.0)
+	_apply_grip(false)
 	_player = _find_player()
-	_terrain = _find_terrain()
-	call_deferred("_deferred_spawn_snap")
+	_terrain = get_parent().get_node_or_null("Terrain3D") if get_parent() != null else null
+	_cache_visual_wheels()
+	var gear_ratios_typed: Array[float] = [0.58, 0.94, 1.00, 0.90, 0.80]
+	_gearbox = VehicleAudioGearboxScript.attach_to(
+		self,
+		VehicleAudioGearboxScript.AudioProfile.GT3_FLAT6,
+		max_speed_kmh,
+		boost_max_speed_kmh,
+		max_reverse_kmh,
+		gear_ratios_typed,
+		0.52,
+		-8.5
+	)
+
+	if camera_pivot != null:
+		camera_pivot.top_level = true
+		camera_pivot.global_position = global_position + Vector3(0.0, camera_target_height, 0.0)
+	_cam_yaw = _get_car_yaw()
+
+	if drive_on_start:
+		_enter_car()
 
 
-func _deferred_spawn_snap() -> void:
-	await get_tree().process_frame
-	_terrain = _find_terrain()
-	_snap_to_terrain_start()
+func _apply_grip(drifting: bool) -> void:
+	var f_slip := drift_front_slip if drifting else front_friction_slip
+	var r_slip := drift_rear_slip if drifting else rear_friction_slip
+	for w: VehicleWheel3D in [wheel_fl, wheel_fr]:
+		if w != null:
+			w.wheel_friction_slip = f_slip
+			w.wheel_roll_influence = wheel_roll
+	for w: VehicleWheel3D in [wheel_rl, wheel_rr]:
+		if w != null:
+			w.wheel_friction_slip = r_slip
+			w.wheel_roll_influence = wheel_roll
 
 
-func _find_terrain() -> Node:
-	var parent_node := get_parent()
-	if parent_node == null:
-		return null
-	return parent_node.get_node_or_null("Terrain3D")
-
-
-func _get_terrain_height(world_pos: Vector3) -> float:
-	if _terrain == null:
-		_terrain = _find_terrain()
-	if _terrain == null:
-		return NAN
-	var data = _terrain.get("data")
-	if data != null and data.has_method("get_height"):
-		var h: float = data.get_height(world_pos)
-		if not is_nan(h) and absf(h) < 10000.0:
-			return h
-	return NAN
-
-
-func _snap_to_terrain_start() -> void:
-	var h := _get_terrain_height(global_position)
-	if not is_nan(h):
-		global_position.y = h + spawn_clearance
-		velocity.y = 0.0
-
-
-func _clamp_above_terrain() -> void:
-	var h := _get_terrain_height(global_position)
-	if not is_nan(h) and global_position.y < h + 0.02:
-		global_position.y = h + 0.02
-		if velocity.y < 0.0:
-			velocity.y = 0.0
+func _cache_visual_wheels() -> void:
+	if car_model == null:
+		return
+	_vis_fl = car_model.find_child("3DWheel Front L", true, false) as Node3D
+	_vis_fr = car_model.find_child("3DWheel Front R", true, false) as Node3D
+	_vis_rl = car_model.find_child("3DWheel Rear L", true, false) as Node3D
+	_vis_rr = car_model.find_child("3DWheel Rear R", true, false) as Node3D
+	for w: Node3D in [_vis_fl, _vis_fr, _vis_rl, _vis_rr]:
+		if w != null:
+			_vis_base_basis[w.get_instance_id()] = w.basis
 
 
 func _find_player() -> CharacterBody3D:
-	var parent_node := get_parent()
-	if parent_node == null:
+	var p := get_parent()
+	if p == null:
 		return null
-	return parent_node.get_node_or_null("Player") as CharacterBody3D
+	return p.get_node_or_null("Player") as CharacterBody3D
+
+
+func _get_car_yaw() -> float:
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.0001:
+		return global_rotation.y
+	return atan2(-fwd.x, -fwd.z)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F:
-			_toggle_enter_exit()
+			if _is_occupied:
+				_exit_car()
+			else:
+				_try_enter_car()
+			return
+		elif _is_occupied and _gearbox != null and bool(_gearbox.call("handle_manual_shift_input", event)):
+			get_viewport().set_input_as_handled()
+			return
+
+	if _is_occupied and event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_cam_yaw -= mm.relative.x * mouse_sensitivity
+			_cam_pitch = clampf(_cam_pitch + mm.relative.y * mouse_sensitivity, camera_pitch_min, camera_pitch_max)
+			_idle_mouse_timer = 0.0
 
 
-func _toggle_enter_exit() -> void:
+func _try_enter_car() -> void:
 	if _player == null:
 		_player = _find_player()
 	if _player == null:
+		_enter_car()
 		return
+	if global_position.distance_to(_player.global_position) <= enter_distance:
+		_enter_car()
 
-	if not _is_occupied:
-		if global_position.distance_to(_player.global_position) <= enter_distance:
-			_is_occupied = true
-			_player_camera = _player.get_node_or_null("%Camera3D") as Camera3D
-			_player.visible = false
-			_player.set_physics_process(false)
-			var p_col := _player.get_node_or_null("CollisionShape3D") as CollisionShape3D
-			if p_col:
-				p_col.disabled = true
-			if car_camera:
-				car_camera.current = true
-	else:
-		_is_occupied = false
-		_player.global_position = global_position + global_transform.basis.x * -2.2 + Vector3(0.0, 0.5, 0.0)
+
+func _enter_car() -> void:
+	_is_occupied = true
+	if _gearbox != null:
+		_gearbox.call("set_occupied", true)
+	_cam_yaw = _get_car_yaw()
+	_idle_mouse_timer = 0.0
+	if _player != null:
+		_player_camera = _player.get_node_or_null("%Camera3D") as Camera3D
+		_player.visible = false
+		_player.set_physics_process(false)
+		var p_col := _player.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		if p_col:
+			p_col.disabled = true
+	if chase_camera != null:
+		chase_camera.current = true
+
+
+func _exit_car() -> void:
+	_is_occupied = false
+	if _gearbox != null:
+		_gearbox.call("set_occupied", false)
+	engine_force = 0.0
+	brake = brake_power * 0.5
+	if _player != null:
+		_player.global_position = global_position + global_transform.basis.x * -2.4 + Vector3(0.0, 0.6, 0.0)
 		_player.visible = true
 		_player.set_physics_process(true)
 		var p_col := _player.get_node_or_null("CollisionShape3D") as CollisionShape3D
 		if p_col:
 			p_col.disabled = false
-		if _player_camera:
-			_player_camera.current = true
-		elif car_camera:
-			car_camera.current = false
+	if _player_camera != null:
+		_player_camera.current = true
+	elif chase_camera != null:
+		chase_camera.current = false
 
 
 func _physics_process(delta: float) -> void:
-	var throttle := 0.0
-	var steer_raw := 0.0
-	var handbrake := false
+	var forward_speed := linear_velocity.dot(-global_transform.basis.z)
 
 	if _is_occupied:
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			throttle += 1.0
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			throttle -= 1.0
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			steer_raw += 1.0
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			steer_raw -= 1.0
-		handbrake = Input.is_key_pressed(KEY_SPACE)
-	elif allow_arrow_keys_anytime:
-		if Input.is_key_pressed(KEY_UP):
-			throttle += 1.0
-		if Input.is_key_pressed(KEY_DOWN):
-			throttle -= 1.0
-		if Input.is_key_pressed(KEY_LEFT):
-			steer_raw += 1.0
-		if Input.is_key_pressed(KEY_RIGHT):
-			steer_raw -= 1.0
-		handbrake = Input.is_key_pressed(KEY_B)
+		var throttle := Input.get_axis("brake_reverse", "accelerate")
+		var steer_input := Input.get_axis("steer_right", "steer_left")
+		var is_handbrake := Input.is_action_pressed("handbrake")
 
-	# 1. Smooth steering input (no snappy/jerky turns)
-	var steer_rate := steer_response if absf(steer_raw) > 0.05 else steer_return_speed
-	_steer_smoothed = lerpf(_steer_smoothed, steer_raw, minf(1.0, steer_rate * delta))
+		if absf(throttle) > 0.01 or absf(steer_input) > 0.01 or is_handbrake:
+			sleeping = false
 
-	var forward_dir := -global_transform.basis.z
-	forward_dir.y = 0.0
-	forward_dir = forward_dir.normalized()
+		var speed_mps := linear_velocity.length()
+		var speed_factor := clampf(1.0 - (speed_mps / 85.0) * 0.22, 0.75, 1.0)
+		var target_steer := clampf(steer_input * max_steer * speed_factor, -max_steer, max_steer)
+		var cur_steer_rate := steer_speed if absf(steer_input) > 0.05 else steer_return_speed
+		steering = clampf(move_toward(steering, target_steer, cur_steer_rate * delta), -max_steer, max_steer)
 
-	var right_dir := global_transform.basis.x
-	right_dir.y = 0.0
-	right_dir = right_dir.normalized()
+		# Handbrake drift: rear wheels brake + reduced rear slip while front keeps bite
+		_apply_grip(is_handbrake)
+		for w: VehicleWheel3D in [wheel_fl, wheel_fr, wheel_rl, wheel_rr]:
+			if w != null:
+				w.brake = handbrake_power if (is_handbrake and (w == wheel_rl or w == wheel_rr)) else 0.0
 
-	var vel_xz := Vector3(velocity.x, 0.0, velocity.z)
-	var fwd_speed := vel_xz.dot(forward_dir)
-	var lat_speed := vel_xz.dot(right_dir)
+		var is_boost: bool = Input.is_action_pressed("boost") if InputMap.has_action("boost") else Input.is_key_pressed(KEY_SHIFT)
+		var speed_kmh: float = linear_velocity.length() * 3.6
+		var top_spd: float = boost_max_speed_kmh if is_boost else max_speed_kmh
+		var active_power: float = engine_power * (boost_multiplier if is_boost else 1.0)
+		var gear_mult: float = 1.0
+		if _gearbox != null:
+			gear_mult = float(_gearbox.call("update_transmission", forward_speed, throttle, is_boost, delta))
 
-	# 2. Controlled drift / handbrake-turn detection with hysteresis for smooth donuts
-	var braking_while_turning := (throttle < -0.1 and fwd_speed > drift_entry_speed) or handbrake
-	var min_req_speed := drift_hold_min_speed if _is_drifting else drift_entry_speed
-	var grounded := is_on_floor() or not is_nan(_get_terrain_height(global_position)) and global_position.y <= _get_terrain_height(global_position) + 0.35
-	_is_drifting = grounded and absf(fwd_speed) > min_req_speed and absf(_steer_smoothed) > 0.2 and braking_while_turning
-
-	# 3. Longitudinal acceleration / braking / coasting
-	if handbrake and not _is_drifting:
-		fwd_speed = move_toward(fwd_speed, 0.0, brake_deceleration * delta)
-	elif _is_drifting:
-		# Retain momentum cleanly during a drift/power-slide while allowing throttle modulation
-		var drift_target := fwd_speed * pow(drift_speed_retain, delta * 60.0)
-		if throttle > 0.0:
-			drift_target = move_toward(fwd_speed, max_speed * 0.85, acceleration * 0.72 * delta)
+		# Godot VehicleBody3D applies positive engine_force along +Z, so driving forward along -Z
+		# requires negative engine_force (-1.0).
+		if is_handbrake:
+			engine_force = 0.0
+			brake = 0.0
+		elif throttle > 0.0:
+			if speed_kmh < top_spd:
+				brake = 0.0
+				engine_force = -throttle * active_power * gear_mult
+			else:
+				engine_force = 0.0
+				brake = 0.0
 		elif throttle < 0.0:
-			drift_target = move_toward(fwd_speed, 0.0, brake_deceleration * 0.4 * delta)
-		fwd_speed = drift_target
-	elif throttle > 0.0:
-		if fwd_speed < -0.5:
-			fwd_speed = move_toward(fwd_speed, 0.0, brake_deceleration * delta)
+			if forward_speed > 2.0:
+				engine_force = 0.0
+				brake = brake_power
+			elif speed_kmh < max_reverse_kmh:
+				brake = 0.0
+				engine_force = -throttle * (engine_power * gear_mult)
+			else:
+				engine_force = 0.0
+				brake = 0.0
 		else:
-			var speed_ratio := clampf(fwd_speed / max_speed, 0.0, 1.0)
-			var pickup := lerpf(low_speed_pickup, 0.85, speed_ratio)
-			fwd_speed = move_toward(fwd_speed, max_speed, acceleration * pickup * delta)
-	elif throttle < 0.0:
-		if fwd_speed > 0.5:
-			fwd_speed = move_toward(fwd_speed, 0.0, brake_deceleration * delta)
-		else:
-			fwd_speed = move_toward(fwd_speed, -reverse_max_speed, acceleration * 0.8 * delta)
+			engine_force = 0.0
+			brake = 0.0
 	else:
-		fwd_speed = move_toward(fwd_speed, 0.0, coast_deceleration * delta)
+		if _gearbox != null:
+			_gearbox.call("update_transmission", forward_speed, 0.0, false, delta)
+		_apply_grip(false)
+		engine_force = 0.0
+		brake = 0.0
+		for w: VehicleWheel3D in [wheel_fl, wheel_fr, wheel_rl, wheel_rr]:
+			if w != null:
+				w.brake = 0.0
 
-	# 4. Steering & yaw with controlled drift spin / donut support
-	var speed_norm := clampf(absf(fwd_speed) / max_speed, 0.0, 1.0)
-	var low_speed_factor := clampf(absf(fwd_speed) / 3.0, 0.0, 1.0)
-	var high_speed_factor := lerpf(1.0, high_speed_steer_scale, speed_norm)
-	var turn_dir := 1.0 if fwd_speed >= -0.1 else -1.0
-
-	var target_yaw_rate := _steer_smoothed * steer_speed * low_speed_factor * high_speed_factor * turn_dir
-	if _is_drifting:
-		# Allow tight corner rotation and donuts when holding handbrake + steer
-		var spin_target := _steer_smoothed * donut_spin_yaw * turn_dir
-		var drift_target_yaw := lerpf(target_yaw_rate * drift_yaw_boost, spin_target, 0.55 if handbrake else 0.25)
-		var slip_angle := atan2(lat_speed, maxf(1.5, absf(fwd_speed)))
-		var counter_stabilizer := clampf(-slip_angle * 0.35, -0.45, 0.45)
-		_yaw_rate = lerpf(_yaw_rate, drift_target_yaw + counter_stabilizer, minf(1.0, drift_yaw_damping * delta))
-	else:
-		_yaw_rate = lerpf(_yaw_rate, target_yaw_rate, minf(1.0, 11.0 * delta))
-
-	rotate_y(_yaw_rate * delta)
-
-	# Recompute basis after yaw rotation and smoothly transition lateral tire grip
-	forward_dir = -global_transform.basis.z
-	forward_dir.y = 0.0
-	forward_dir = forward_dir.normalized()
-	right_dir = global_transform.basis.x
-	right_dir.y = 0.0
-	right_dir = right_dir.normalized()
-
-	var target_grip := drift_rear_grip if _is_drifting else lateral_grip
-	_current_lateral_grip = lerpf(_current_lateral_grip, target_grip, minf(1.0, grip_recovery_rate * delta))
-	lat_speed = move_toward(lat_speed, 0.0, _current_lateral_grip * maxf(1.0, absf(fwd_speed) * 0.22) * delta)
-
-	var new_vel_xz := forward_dir * fwd_speed + right_dir * lat_speed
-	velocity.x = new_vel_xz.x
-	velocity.z = new_vel_xz.z
-
-	if not is_on_floor():
-		velocity.y = maxf(velocity.y - gravity * delta, -30.0)
-	else:
-		velocity.y = 0.0
-
-	move_and_slide()
 	_clamp_above_terrain()
+	_update_visual_wheels(forward_speed, delta)
+	_update_orbit_camera(delta)
 
-	_update_suspension_and_wheels(forward_dir, right_dir, fwd_speed, delta)
+
+func _clamp_above_terrain() -> void:
+	var terrain_y := NAN
+
+	if _terrain == null and get_parent() != null:
+		_terrain = get_parent().get_node_or_null("Terrain3D")
+	if _terrain != null:
+		var data = _terrain.get("data")
+		if data != null and data.has_method("get_height"):
+			var th: float = data.get_height(global_position)
+			if not is_nan(th) and absf(th) < 10000.0:
+				terrain_y = th
+
+	if is_nan(terrain_y):
+		var space_state := get_world_3d().direct_space_state
+		if space_state != null:
+			var from := global_position + Vector3.UP * 2.0
+			var to := global_position + Vector3.DOWN * 20.0
+			var q := PhysicsRayQueryParameters3D.create(from, to, terrain_ray_mask, [get_rid()])
+			q.collide_with_areas = false
+			q.collide_with_bodies = true
+			var hit := space_state.intersect_ray(q)
+			if not hit.is_empty():
+				terrain_y = hit["position"].y
+
+	# Only intervene if the car actually sinks below Terrain3D; never teleport during normal driving.
+	if not is_nan(terrain_y) and global_position.y < terrain_y + terrain_sink_threshold:
+		global_position.y = terrain_y + terrain_recover_offset
+		if linear_velocity.y < 0.0:
+			linear_velocity.y = 0.0
 
 
-func _update_suspension_and_wheels(forward_dir: Vector3, right_dir: Vector3, fwd_speed: float, delta: float) -> void:
-	var cur_vel_xz := Vector2(velocity.x, velocity.z)
-	var accel_xz := (cur_vel_xz - _prev_vel_xz) / maxf(0.001, delta)
-	_prev_vel_xz = cur_vel_xz
+func _update_visual_wheels(forward_speed: float, delta: float) -> void:
+	_wheel_spin_angle = fmod(_wheel_spin_angle + (forward_speed / maxf(0.1, wheel_radius)) * delta, TAU)
+	for w: Node3D in [_vis_fl, _vis_fr, _vis_rl, _vis_rr]:
+		if w == null or not _vis_base_basis.has(w.get_instance_id()):
+			continue
+		var base_b: Basis = _vis_base_basis[w.get_instance_id()]
+		var is_front := (w == _vis_fl or w == _vis_fr)
+		var is_right := (w == _vis_fr or w == _vis_rr)
+		var spin_sign := -1.0 if is_right else 1.0
+		var b := base_b
+		if is_front:
+			b = Basis(Vector3.UP, steering) * b
+		w.basis = b * Basis(Vector3.RIGHT, _wheel_spin_angle * spin_sign)
 
-	var accel_3d := Vector3(accel_xz.x, 0.0, accel_xz.y)
-	var fwd_accel := accel_3d.dot(forward_dir)
-	var lat_accel := accel_3d.dot(right_dir)
 
-	var vertical_impulse := (velocity.y - _prev_vel_y) / maxf(0.001, delta)
-	_prev_vel_y = velocity.y
+func _update_orbit_camera(delta: float) -> void:
+	if camera_pivot == null or chase_camera == null:
+		return
 
-	# Spring-damper integration for pitch, roll, and vertical heave
-	var target_pitch := clampf(-fwd_accel * pitch_sensitivity, -max_pitch_rad, max_pitch_rad)
-	var target_roll := clampf(lat_accel * roll_sensitivity, -max_roll_rad, max_roll_rad)
-	var target_heave := clampf(-vertical_impulse * 0.0015, -max_suspension_travel, max_suspension_travel)
+	var target_pivot := global_position + Vector3(0.0, camera_target_height, 0.0)
+	camera_pivot.global_position = camera_pivot.global_position.lerp(
+		target_pivot,
+		minf(1.0, camera_follow_speed * delta)
+	)
 
-	_pitch_vel += ((-spring_stiffness * (_pitch - target_pitch)) - (spring_damping * _pitch_vel)) * delta
-	_pitch = clampf(_pitch + _pitch_vel * delta, -max_pitch_rad * 1.2, max_pitch_rad * 1.2)
+	if _is_occupied and camera_auto_return:
+		_idle_mouse_timer += delta
+		if _idle_mouse_timer >= camera_auto_return_delay and linear_velocity.length() > 1.5:
+			var target_yaw := _get_car_yaw()
+			_cam_yaw = lerp_angle(_cam_yaw, target_yaw, minf(1.0, camera_auto_return_speed * delta))
 
-	_roll_vel += ((-spring_stiffness * (_roll - target_roll)) - (spring_damping * _roll_vel)) * delta
-	_roll = clampf(_roll + _roll_vel * delta, -max_roll_rad * 1.2, max_roll_rad * 1.2)
-
-	_heave_vel += ((-spring_stiffness * (_heave - target_heave)) - (spring_damping * _heave_vel)) * delta
-	_heave = clampf(_heave + _heave_vel * delta, -max_suspension_travel, max_suspension_travel)
-
-	if body_pivot != null:
-		body_pivot.rotation.x = _pitch
-		body_pivot.rotation.z = _roll
-		body_pivot.position.y = _body_base_y + _heave
-
-	# Front wheel visual steer angle & spin
-	var visual_steer := _steer_smoothed * 0.45
-	if wheel_fl:
-		wheel_fl.rotation.y = visual_steer
-	if wheel_fr:
-		wheel_fr.rotation.y = visual_steer
-
-	var spin_step := -(fwd_speed / maxf(0.1, wheel_radius)) * delta
-	for w: Node3D in [wheel_fl, wheel_fr, wheel_rl, wheel_rr]:
-		if w != null:
-			var wm := w.get_node_or_null("WheelMesh") as Node3D
-			if wm != null:
-				wm.rotate_x(spin_step)
+	camera_pivot.global_rotation = Vector3(-_cam_pitch, _cam_yaw, 0.0)
+	chase_camera.position = Vector3(0.0, 0.0, camera_distance)
+	chase_camera.look_at(camera_pivot.global_position, Vector3.UP)

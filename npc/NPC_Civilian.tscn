@@ -1,0 +1,56 @@
+[gd_scene format=3 uid="uid://cnpcciv1rian0"]
+
+[ext_resource type="Script" path="res://npc/npc_civilian.gd" id="1_npc"]
+[ext_resource type="PackedScene" uid="uid://b0xsk3fqlgy54" path="res://1234/vd-mannequin-man.glb" id="2_model"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_npc"]
+radius = 0.38
+height = 1.8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_detect"]
+radius = 5.5
+
+[node name="NPC_Civilian" type="CharacterBody3D" unique_id=1981001001]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_npc")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1981001002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_npc")
+
+[node name="Model" parent="." unique_id=1981001003 instance=ExtResource("2_model")]
+
+[node name="DetectionArea" type="Area3D" parent="." unique_id=1981001004]
+collision_layer = 0
+collision_mask = 3
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DetectionArea" unique_id=1981001005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("SphereShape3D_detect")
+
+[node name="VoicePlayer" type="AudioStreamPlayer3D" parent="." unique_id=1981001006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+unit_size = 8.0
+max_distance = 28.0
+
+[node name="ScreamPlayer" type="AudioStreamPlayer3D" parent="." unique_id=1981001007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+unit_size = 10.0
+max_distance = 45.0
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1981001008]
+path_desired_distance = 0.85
+target_desired_distance = 0.85
+
+[node name="SubtitleLabel" type="Label3D" parent="." unique_id=1981001009]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.18, 0)
+visible = false
+billboard = 1
+text = "हेलो भाई, क्या हाल है?"
+font_size = 42
+outline_size = 8
+
+[node name="MarkerAnchor" type="Marker3D" parent="." unique_id=1981001010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
