@@ -6,12 +6,16 @@ extends Node
 ## falls back seamlessly to distinct procedural AudioStreamWAV loops per vehicle profile
 ## with zero null crashes. Strict typed GDScript (no := Variant inference).
 
+signal engine_state_changed(is_running: bool)
+signal gear_changed(prev_gear: int, new_gear: int)
+
 enum AudioProfile {
 	VINTAGE_SEDAN,
 	GT3_FLAT6,
 	TURBO_INLINE6,
 	UTILITY_DIESEL,
 	COMPACT_HATCH,
+	SUPER_BIKE,
 }
 
 const PROFILE_KEYS: Dictionary = {
@@ -20,6 +24,7 @@ const PROFILE_KEYS: Dictionary = {
 	AudioProfile.TURBO_INLINE6: "turbo_inline6",
 	AudioProfile.UTILITY_DIESEL: "utility_diesel",
 	AudioProfile.COMPACT_HATCH: "compact_hatch",
+	AudioProfile.SUPER_BIKE: "super_bike",
 }
 
 const PROFILE_LABELS: Dictionary = {
@@ -28,6 +33,7 @@ const PROFILE_LABELS: Dictionary = {
 	AudioProfile.TURBO_INLINE6: "Turbo Inline-6 Sport",
 	AudioProfile.UTILITY_DIESEL: "Utility Diesel Ambulance",
 	AudioProfile.COMPACT_HATCH: "Compact 4-Cyl Hatch",
+	AudioProfile.SUPER_BIKE: "Super Bike Inline-4",
 }
 
 const AUDIO_DIR: String = "res://audio/vehicles/"
@@ -44,6 +50,12 @@ const SAMPLE_RATE: int = 22050
 @export var idle_volume_db: float = -15.0
 @export var shift_volume_db: float = -7.0
 @export var max_hearing_distance: float = 55.0
+@export var start_pitch_scale: float = 1.0
+@export var shift_pitch_scale: float = 1.0
+@export var idle_rpm: float = 800.0
+@export var max_rpm: float = 6500.0
+@export var smooth_stop_duration: float = 0.0
+@export var bus_name: StringName = &"Master"
 
 @export_group("Multi-Gear Transmission")
 @export var gear_count: int = 5
@@ -94,6 +106,8 @@ var _using_fallback_shift: bool = false
 var _using_start_clip: bool = false
 var _last_printed_gear: int = 1
 var _shift_audio_path: String = ""
+var _stopping_fade_left: float = 0.0
+var _stop_start_vol_db: float = -15.0
 
 var _base_pitch: float = 0.78
 var _max_pitch: float = 2.05
@@ -191,10 +205,15 @@ func _configure_profile_tuning() -> void:
 			_base_pitch = 0.82
 			_max_pitch = 2.02
 			_rev_response = 6.5
+		AudioProfile.SUPER_BIKE:
+			_base_pitch = 0.90
+			_max_pitch = 2.85
+			_rev_response = 14.0
 
 
 func _setup_audio_players() -> void:
 	var key: String = get_profile_key()
+	var resolved_bus: StringName = _ensure_bus(bus_name)
 
 	# Stage 1: Reuse AudioStreamPlayer3D directly under the vehicle if placed in scene, else create
 	var existing_start: Node = _vehicle_body.get_node_or_null("StartAudio3D") if _vehicle_body != null else null
@@ -207,8 +226,7 @@ func _setup_audio_players() -> void:
 	_start_player.unit_size = maxf(9.0, _start_player.unit_size)
 	_start_player.max_distance = maxf(max_hearing_distance, _start_player.max_distance)
 	_start_player.volume_db = start_volume_db
-	if _start_player.bus == &"" or AudioServer.get_bus_index(_start_player.bus) < 0:
-		_start_player.bus = &"Master"
+	_start_player.bus = resolved_bus
 
 	var start_stream: AudioStream = _start_player.stream
 	if start_stream == null:
@@ -239,8 +257,7 @@ func _setup_audio_players() -> void:
 	_engine_player.unit_size = maxf(9.0, _engine_player.unit_size)
 	_engine_player.max_distance = maxf(max_hearing_distance, _engine_player.max_distance)
 	_engine_player.volume_db = idle_volume_db
-	if _engine_player.bus == &"" or AudioServer.get_bus_index(_engine_player.bus) < 0:
-		_engine_player.bus = &"Master"
+	_engine_player.bus = resolved_bus
 
 	var eng_stream: AudioStream = _engine_player.stream
 	if eng_stream == null:
@@ -268,8 +285,7 @@ func _setup_audio_players() -> void:
 	_shift_player.unit_size = maxf(8.0, _shift_player.unit_size)
 	_shift_player.max_distance = maxf(35.0, _shift_player.max_distance)
 	_shift_player.volume_db = shift_volume_db
-	if _shift_player.bus == &"" or AudioServer.get_bus_index(_shift_player.bus) < 0:
-		_shift_player.bus = &"Master"
+	_shift_player.bus = resolved_bus
 
 	var shift_stream: AudioStream = _shift_player.stream
 	if shift_stream == null:
@@ -295,9 +311,44 @@ func _setup_audio_players() -> void:
 	_pop_player.unit_size = 11.0
 	_pop_player.max_distance = max_hearing_distance
 	_pop_player.volume_db = shift_volume_db + 1.5
-	_pop_player.bus = &"Master"
+	_pop_player.bus = resolved_bus
 	_pop_player.stream = _synthesize_exhaust_pop(profile)
 	add_child(_pop_player)
+
+
+func _ensure_bus(target_bus: StringName) -> StringName:
+	if target_bus == &"" or target_bus == &"Master":
+		return &"Master"
+	if AudioServer.get_bus_index(target_bus) < 0:
+		var idx: int = AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, String(target_bus))
+		AudioServer.set_bus_send(idx, &"Master")
+	return target_bus
+
+
+func configure_tuning(
+	p_idle_rpm: float,
+	p_max_rpm: float,
+	p_start_pitch: float,
+	p_shift_pitch: float,
+	p_upshift_rpm: float,
+	p_smooth_stop_sec: float = 0.28,
+	p_bus_name: StringName = &"Vehicles",
+	p_max_distance: float = 65.0
+) -> void:
+	idle_rpm = p_idle_rpm
+	max_rpm = p_max_rpm
+	start_pitch_scale = p_start_pitch
+	shift_pitch_scale = p_shift_pitch
+	upshift_rpm = p_upshift_rpm
+	smooth_stop_duration = maxf(0.0, p_smooth_stop_sec)
+	max_hearing_distance = maxf(15.0, p_max_distance)
+	bus_name = _ensure_bus(p_bus_name)
+	for p: AudioStreamPlayer3D in [_start_player, _engine_player, _shift_player, _pop_player]:
+		if p != null:
+			p.bus = bus_name
+			p.max_distance = max_hearing_distance
 
 
 func _setup_hud() -> void:
@@ -472,6 +523,15 @@ func _synthesize_engine_loop(p_profile: AudioProfile) -> AudioStreamWAV:
 			lfo_hz = 4.0
 			lfo_depth = 0.15
 			rasp = 0.09
+		AudioProfile.SUPER_BIKE:
+			# High-revving inline-4 sportbike screamer
+			base_hz = 112.0
+			h2 = 0.34
+			h3 = 0.48
+			h4 = 0.30
+			lfo_hz = 8.0
+			lfo_depth = 0.10
+			rasp = 0.16
 
 	var seed_val: int = 1337 + int(p_profile) * 97
 	for i: int in range(count):
@@ -485,6 +545,8 @@ func _synthesize_engine_loop(p_profile: AudioProfile) -> AudioStreamWAV:
 			sig += 0.09 * sin(TAU * 920.0 * t)
 		elif p_profile == AudioProfile.GT3_FLAT6:
 			sig += 0.14 * sin(ph * 6.0)
+		elif p_profile == AudioProfile.SUPER_BIKE:
+			sig += 0.16 * sin(ph * 5.0) + 0.08 * sin(ph * 8.0)
 		# Gentle cyclic firing pulse
 		var pulse: float = 1.0 - lfo_depth + lfo_depth * (0.5 + 0.5 * sin(TAU * lfo_hz * t))
 		seed_val = (seed_val * 1103515245 + 12345) & 0x7fffffff
@@ -531,6 +593,11 @@ func _synthesize_shift_sound(p_profile: AudioProfile) -> AudioStreamWAV:
 		clunk1_hz = 165.0
 		snap2_hz = 1320.0
 		clunk2_hz = 128.0
+	elif p_profile == AudioProfile.SUPER_BIKE:
+		snap1_hz = 2550.0
+		clunk1_hz = 310.0
+		snap2_hz = 2300.0
+		clunk2_hz = 240.0
 
 	var seed_val: int = 96123 + int(p_profile) * 71
 	for i: int in range(count):
@@ -612,7 +679,10 @@ func _synthesize_exhaust_pop(p_profile: AudioProfile) -> AudioStreamWAV:
 
 
 func set_occupied(occupied: bool) -> void:
+	if occupied == _is_occupied:
+		return
 	_is_occupied = occupied
+	_stopping_fade_left = 0.0
 	var car_name: String = _vehicle_body.name if _vehicle_body != null else "Vehicle"
 	if _hud_panel != null:
 		_hud_panel.visible = occupied
@@ -631,7 +701,7 @@ func set_occupied(occupied: bool) -> void:
 			_start_elapsed = 0.0
 			_loop_fade_t = 0.0
 			_start_player.volume_db = start_volume_db
-			_start_player.pitch_scale = 1.0
+			_start_player.pitch_scale = start_pitch_scale
 			_start_player.play(0.0)
 			print("[AUDIO] %s playing: " % car_name, _start_player.stream.resource_path)
 			if _engine_player != null and _engine_player.playing:
@@ -643,14 +713,19 @@ func set_occupied(occupied: bool) -> void:
 				_engine_player.volume_db = idle_volume_db
 				_engine_player.play()
 				print("[AUDIO] %s playing: " % car_name, _engine_player.stream.resource_path)
+		engine_state_changed.emit(true)
 	else:
 		_starting_stage = false
 		_start_elapsed = 0.0
 		_loop_fade_t = 0.0
 		if _start_player != null and _start_player.playing:
 			_start_player.stop()
-		if _engine_player != null and _engine_player.playing:
+		if smooth_stop_duration > 0.0 and _engine_player != null and _engine_player.playing:
+			_stopping_fade_left = smooth_stop_duration
+			_stop_start_vol_db = _engine_player.volume_db
+		elif _engine_player != null and _engine_player.playing:
 			_engine_player.stop()
+		engine_state_changed.emit(false)
 
 
 func _on_start_finished() -> void:
@@ -672,6 +747,13 @@ func _begin_engine_loop() -> void:
 
 func _process(delta: float) -> void:
 	if not _is_occupied:
+		if _stopping_fade_left > 0.0 and _engine_player != null:
+			_stopping_fade_left = maxf(0.0, _stopping_fade_left - delta)
+			var t: float = 1.0 - (_stopping_fade_left / maxf(0.05, smooth_stop_duration))
+			_engine_player.volume_db = lerpf(_stop_start_vol_db, -48.0, t)
+			_engine_player.pitch_scale = lerpf(_engine_player.pitch_scale, _base_pitch * 0.65, minf(1.0, 5.0 * delta))
+			if _stopping_fade_left <= 0.0 and _engine_player.playing:
+				_engine_player.stop()
 		return
 	if _starting_stage:
 		_start_elapsed += delta
@@ -759,14 +841,15 @@ func _request_shift(new_gear: int) -> void:
 	else:
 		_rpm_ratio = minf(0.90, _rpm_ratio + 0.24)
 	if _shift_player != null and _shift_player.stream != null:
-		_shift_player.pitch_scale = 1.0 if _jolt_dir > 0 else 0.90
+		_shift_player.pitch_scale = shift_pitch_scale * (1.0 if _jolt_dir > 0 else 0.90)
 		_shift_player.play()
 	if _pop_player != null and _pop_player.stream != null and _jolt_dir > 0:
-		_pop_player.pitch_scale = 0.92 + float(current_gear) * 0.04
+		_pop_player.pitch_scale = (0.92 + float(current_gear) * 0.04) * (1.22 if profile == AudioProfile.SUPER_BIKE else 1.0)
 		_pop_player.play()
 	if current_gear != _last_printed_gear:
 		_last_printed_gear = current_gear
 		print("[GEAR] G%d->G%d (hold=%.1fs, jolt)" % [prev_gear, current_gear, held_sec])
+	gear_changed.emit(prev_gear, current_gear)
 
 
 func consume_shift_pitch_impulse() -> float:
@@ -907,6 +990,10 @@ func get_gear_label() -> String:
 
 func get_rpm_ratio() -> float:
 	return _rpm_ratio
+
+
+func get_rpm_value() -> float:
+	return lerpf(idle_rpm, max_rpm, clampf(_rpm_ratio, 0.0, 1.0))
 
 
 func get_profile_key() -> String:

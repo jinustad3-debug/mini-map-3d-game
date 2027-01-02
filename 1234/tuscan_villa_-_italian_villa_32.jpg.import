@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dhcp3ydyyq0jo"
+path.s3tc="res://.godot/imported/tuscan_villa_-_italian_villa_32.jpg-2dc3f23bc6d391066c33e30439fe107c.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "c7eea57885e5a9cc1e9f13e4eb67bc06"
+}
+
+[deps]
+
+source_file="res://1234/tuscan_villa_-_italian_villa_32.jpg"
+dest_files=["res://.godot/imported/tuscan_villa_-_italian_villa_32.jpg-2dc3f23bc6d391066c33e30439fe107c.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.5
+compress/uastc_level=0
+compress/rdo_quality_loss=1.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=false
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=512
+detect_3d/compress_to=0

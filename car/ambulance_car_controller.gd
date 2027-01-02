@@ -149,10 +149,19 @@ func _ready() -> void:
 		max_speed_kmh,
 		boost_max_speed_kmh,
 		max_reverse_kmh,
-		[0.54, 0.88, 1.00, 0.84, 0.74],
+		[0.62, 0.90, 1.00, 0.88, 0.78],
 		0.40,
-		-12.5
+		-11.5,
+		"res://Ca SOUND/mixkit-car-ignition-1535.wav",
+		3.55,
+		"res://Ca SOUND/gear_shift_khachak.wav",
+		[22.0, 44.0, 68.0, 86.0, 100.0],
+		0.65,
+		[0.65, 0.75, 0.85, 1.0, 99.0],
+		10.0
 	)
+	if _gearbox != null:
+		_gearbox.call("configure_tuning", 680.0, 4200.0, 0.86, 0.88, 0.76, 0.34, &"Vehicles", 70.0)
 
 	_player = get_parent().get_node_or_null("Player") as CharacterBody3D if get_parent() != null else null
 	_terrain = get_parent().get_node_or_null("Terrain3D") if get_parent() != null else null

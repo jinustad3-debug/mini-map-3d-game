@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diunrogy8x2ky"
-path="res://.godot/imported/wrought_iron_fence_with_stone_1.jpg-32fe2a72eb7f21b83f4bb22e11483f4f.ctex"
+path.s3tc="res://.godot/imported/wrought_iron_fence_with_stone_1.jpg-32fe2a72eb7f21b83f4bb22e11483f4f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fd9048cd0b7f95e1ee50a938622c44cb"
@@ -14,19 +15,19 @@ generator_parameters={
 [deps]
 
 source_file="res://1234/wrought_iron_fence_with_stone_1.jpg"
-dest_files=["res://.godot/imported/wrought_iron_fence_with_stone_1.jpg-32fe2a72eb7f21b83f4bb22e11483f4f.ctex"]
+dest_files=["res://.godot/imported/wrought_iron_fence_with_stone_1.jpg-32fe2a72eb7f21b83f4bb22e11483f4f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.5
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=1.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

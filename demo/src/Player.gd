@@ -91,6 +91,7 @@ var _recoil_vib_time: float = 0.0
 var _recoil_vib_side: float = 1.0
 var _model_base_pos: Vector3 = Vector3.ZERO
 var _in_vehicle_lock: bool = false
+var _ui_panel_lock: bool = false
 var _on_foot_cam_mode: OnFootCameraMode = OnFootCameraMode.THIRD_PERSON
 var _saved_on_foot_cam_mode: OnFootCameraMode = OnFootCameraMode.THIRD_PERSON
 
@@ -273,7 +274,10 @@ func _reset_skeleton_to_rest() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _in_vehicle_lock:
+	if _in_vehicle_lock or _ui_panel_lock:
+		if _ui_panel_lock:
+			velocity.x = 0.0
+			velocity.z = 0.0
 		return
 	if _is_dead:
 		velocity.x = move_toward(velocity.x, 0.0, DECELERATION * delta)
@@ -690,6 +694,8 @@ func get_camera_relative_input() -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _ui_panel_lock:
+		return
 	if _is_dead:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
@@ -735,6 +741,16 @@ func toggle_on_foot_camera_mode() -> void:
 	else:
 		_on_foot_cam_mode = OnFootCameraMode.THIRD_PERSON
 		set_head_hidden_for_fpp(false)
+
+
+func set_ui_panel_lock(locked: bool) -> void:
+	_ui_panel_lock = locked
+	if locked:
+		velocity = Vector3.ZERO
+
+
+func is_ui_panel_locked() -> bool:
+	return _ui_panel_lock
 
 
 func set_vehicle_lock(locked: bool) -> void:

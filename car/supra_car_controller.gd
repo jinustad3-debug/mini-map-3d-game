@@ -118,7 +118,9 @@ func _ready() -> void:
 	_setup_visual_wheel_pivots()
 	if enable_tire_smoke:
 		_setup_tire_smoke()
-	var gear_ratios_typed: Array[float] = [0.57, 0.93, 1.00, 0.90, 0.80]
+	var gear_ratios_typed: Array[float] = [0.68, 0.95, 1.04, 0.96, 0.86]
+	var upshift_speeds_typed: Array[float] = [30.0, 60.0, 92.0, 118.0, 135.0]
+	var hold_times_typed: Array[float] = [0.55, 0.65, 0.75, 0.90, 99.0]
 	_gearbox = VehicleAudioGearboxScript.attach_to(
 		self,
 		VehicleAudioGearboxScript.AudioProfile.TURBO_INLINE6,
@@ -127,8 +129,17 @@ func _ready() -> void:
 		max_reverse_kmh,
 		gear_ratios_typed,
 		0.55,
-		-8.8
+		-8.5,
+		"res://Ca SOUND/mixkit-car-ignition-1535.wav",
+		3.50,
+		"res://Ca SOUND/gear_shift_khachak.wav",
+		upshift_speeds_typed,
+		0.55,
+		hold_times_typed,
+		12.0
 	)
+	if _gearbox != null:
+		_gearbox.call("configure_tuning", 800.0, 7200.0, 1.04, 1.04, 0.80, 0.28, &"Vehicles", 72.0)
 
 	_player = get_parent().get_node_or_null("Player") as CharacterBody3D if get_parent() != null else null
 	_terrain = get_parent().get_node_or_null("Terrain3D") if get_parent() != null else null

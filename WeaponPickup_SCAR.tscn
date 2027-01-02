@@ -1,26 +1,26 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://y6h7agxigax8"]
 
-[ext_resource type="Script" path="res://scripts/weapon_pickup_scar.gd" id="1_pickup"]
+[ext_resource type="Script" uid="uid://dw254304o16ex" path="res://scripts/weapon_pickup_scar.gd" id="1_pickup"]
 [ext_resource type="PackedScene" uid="uid://c6bcrsake1lhg" path="res://1234/gun.glb" id="2_gun"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_pickup"]
 radius = 2.8
 
-[node name="WeaponPickup_SCAR" type="Node3D"]
+[node name="WeaponPickup_SCAR" type="Node3D" unique_id=2077284658]
 script = ExtResource("1_pickup")
 
-[node name="GunPickupModel" parent="." instance=ExtResource("2_gun")]
+[node name="GunPickupModel" parent="." unique_id=18595275 instance=ExtResource("2_gun")]
 transform = Transform3D(0.012, 0, 0, 0, 0, 0.012, 0, -0.012, 0, 0, 0.45, 0)
 
-[node name="PickupLight" type="OmniLight3D" parent="."]
+[node name="PickupLight" type="OmniLight3D" parent="." unique_id=1026289262]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
 light_color = Color(1, 0.86, 0.55, 1)
 light_energy = 1.4
 omni_range = 3.2
 
-[node name="PickupArea" type="Area3D" parent="."]
+[node name="PickupArea" type="Area3D" parent="." unique_id=248657356]
 collision_layer = 0
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="PickupArea"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PickupArea" unique_id=2132241919]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 shape = SubResource("SphereShape3D_pickup")

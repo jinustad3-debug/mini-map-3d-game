@@ -83,7 +83,9 @@ func _ready() -> void:
 
 	_player = _find_player()
 	_terrain = _find_terrain()
-	var gear_ratios_typed: Array[float] = [0.55, 0.90, 1.00, 0.85, 0.75]
+	var gear_ratios_typed: Array[float] = [0.64, 0.92, 1.00, 0.88, 0.78]
+	var upshift_speeds_typed: Array[float] = [22.0, 42.0, 62.0, 80.0, 95.0]
+	var hold_times_typed: Array[float] = [0.55, 0.65, 0.75, 0.90, 99.0]
 	_gearbox = VehicleAudioGearboxScript.attach_to(
 		self,
 		VehicleAudioGearboxScript.AudioProfile.COMPACT_HATCH,
@@ -92,8 +94,17 @@ func _ready() -> void:
 		float(reverse_max_speed * 3.6),
 		gear_ratios_typed,
 		0.42,
-		-11.5
+		-10.5,
+		"res://Ca SOUND/mixkit-car-ignition-1535.wav",
+		3.55,
+		"res://Ca SOUND/gear_shift_khachak.wav",
+		upshift_speeds_typed,
+		0.60,
+		hold_times_typed,
+		8.0
 	)
+	if _gearbox != null:
+		_gearbox.call("configure_tuning", 820.0, 6200.0, 1.0, 0.96, 0.78, 0.28, &"Vehicles", 62.0)
 	call_deferred("_deferred_spawn_snap")
 
 

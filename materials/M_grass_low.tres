@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://df4d2d526uu7d" path="res://meshes/Textures/Forest_Pack_Atlas_1.tga" id="1_atlas"]
+
+[resource]
+transparency = 2
+alpha_scissor_threshold = 0.5
+cull_mode = 2
+shading_mode = 2
+specular_mode = 2
+disable_receive_shadows = true
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.92, 0.92, 0.92, 1)
+albedo_texture = ExtResource("1_atlas")
+texture_filter = 1

@@ -81,7 +81,9 @@ func _ready() -> void:
 	_player = _find_player()
 	_terrain = get_parent().get_node_or_null("Terrain3D") if get_parent() != null else null
 	_cache_visual_wheels()
-	var gear_ratios_typed: Array[float] = [0.58, 0.94, 1.00, 0.90, 0.80]
+	var gear_ratios_typed: Array[float] = [0.68, 0.96, 1.05, 0.96, 0.86]
+	var upshift_speeds_typed: Array[float] = [32.0, 62.0, 92.0, 115.0, 130.0]
+	var hold_times_typed: Array[float] = [0.50, 0.60, 0.70, 0.85, 99.0]
 	_gearbox = VehicleAudioGearboxScript.attach_to(
 		self,
 		VehicleAudioGearboxScript.AudioProfile.GT3_FLAT6,
@@ -90,8 +92,17 @@ func _ready() -> void:
 		max_reverse_kmh,
 		gear_ratios_typed,
 		0.52,
-		-8.5
+		-8.2,
+		"res://Ca SOUND/mixkit-car-ignition-1535.wav",
+		3.45,
+		"res://Ca SOUND/gear_shift_khachak.wav",
+		upshift_speeds_typed,
+		0.50,
+		hold_times_typed,
+		12.0
 	)
+	if _gearbox != null:
+		_gearbox.call("configure_tuning", 900.0, 8800.0, 1.12, 1.10, 0.82, 0.25, &"Vehicles", 75.0)
 
 	if camera_pivot != null:
 		camera_pivot.top_level = true
